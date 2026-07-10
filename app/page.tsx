@@ -7,24 +7,17 @@ export default function Home() {
   const router = useRouter();
   const { t } = useI18n();
 
-  const features = [
-    { tag: '01', title: t('home.f1.title'), desc: t('home.f1.desc') },
-    { tag: '02', title: t('home.f2.title'), desc: t('home.f2.desc') },
-    { tag: '03', title: t('home.f3.title'), desc: t('home.f3.desc') },
+  const inputMethods = [
+    { icon: '📸', title: t('home.f1.title'), desc: t('home.f1.desc') },
+    { icon: '💬', title: t('home.f2.title'), desc: t('home.f2.desc') },
+    { icon: '📅', title: t('home.f3.title'), desc: t('home.f3.desc') },
   ];
 
   return (
     <main className="flex flex-col min-h-screen" style={{ background: 'var(--bg)' }}>
       {/* Nav */}
-      <nav className="flex items-center justify-between px-8 py-5" style={{ borderBottom: '1px solid var(--border)' }}>
+      <nav className="flex items-center px-8 py-5" style={{ borderBottom: '1px solid var(--border)' }}>
         <span className="font-bold text-lg tracking-tight" style={{ color: 'var(--text)' }}>Down.</span>
-        <button
-          onClick={() => router.push('/create')}
-          className="px-5 py-2 rounded-full text-sm font-medium transition-all hover:opacity-80 cursor-pointer"
-          style={{ background: 'var(--text)', color: 'var(--bg)' }}
-        >
-          {t('home.cta.nav')}
-        </button>
       </nav>
 
       {/* Hero */}
@@ -40,7 +33,7 @@ export default function Home() {
         </h1>
 
         <p className="text-lg mb-12 max-w-md" style={{ color: 'var(--text-muted)', lineHeight: 1.7 }}>
-          {t('home.sub')}
+          {t('home.sub1')}<br />{t('home.sub2')}
         </p>
 
         <button
@@ -52,21 +45,40 @@ export default function Home() {
         </button>
       </div>
 
-      {/* Features */}
+      {/* How it works: 3 input methods → AI synthesis */}
       <div className="px-4 pb-24 max-w-3xl mx-auto w-full">
+        <div className="text-center text-sm font-medium mb-4" style={{ color: 'var(--text-muted)' }}>
+          {t('home.how.input')}
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {features.map((f) => (
-            <div key={f.tag} className="p-6 rounded-2xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-              <div className="text-xs font-medium mb-4" style={{ color: 'var(--text-muted)' }}>{f.tag}</div>
+          {inputMethods.map((f) => (
+            <div key={f.title} className="p-6 rounded-2xl text-center" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+              <div className="text-3xl mb-3">{f.icon}</div>
               <div className="font-semibold mb-2" style={{ color: 'var(--text)' }}>{f.title}</div>
               <div className="text-sm" style={{ color: 'var(--text-muted)', lineHeight: 1.6 }}>{f.desc}</div>
             </div>
           ))}
         </div>
+
+        {/* Flow arrow */}
+        <div className="flex justify-center py-4">
+          <span className="text-2xl" style={{ color: 'var(--text-muted)' }}>↓</span>
+        </div>
+
+        {/* AI synthesis step */}
+        <div
+          className="p-6 rounded-2xl text-center"
+          style={{ background: 'rgba(242,254,116,0.2)', border: '1px solid rgba(242,254,116,0.7)' }}
+        >
+          <div className="text-3xl mb-3">✨</div>
+          <div className="font-semibold mb-2" style={{ color: 'var(--text)' }}>{t('home.f4.title')}</div>
+          <div className="text-sm max-w-md mx-auto" style={{ color: 'var(--text-muted)', lineHeight: 1.6 }}>{t('home.f4.desc')}</div>
+        </div>
       </div>
 
       <footer className="text-center pb-8 text-xs" style={{ color: 'var(--text-muted)' }}>
-        Down — Because scheduling shouldn&apos;t be a full-time job.
+        Down.
       </footer>
     </main>
   );
