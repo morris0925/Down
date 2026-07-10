@@ -20,8 +20,11 @@ export default function Home() {
         <span className="font-bold text-lg tracking-tight" style={{ color: 'var(--text)' }}>Down.</span>
       </nav>
 
-      {/* Hero */}
-      <div className="flex flex-col items-center justify-center flex-1 px-4 py-24 text-center animate-slide-up">
+      {/* Hero: fill the first viewport so the next section doesn't peek at the fold */}
+      <div
+        className="flex flex-col items-center justify-center flex-1 px-4 py-24 text-center animate-slide-up"
+        style={{ minHeight: 'calc(100svh - 73px)' }}
+      >
         <div className="inline-flex items-center gap-2 mb-10 px-4 py-2 rounded-full text-sm font-medium"
           style={{ background: 'var(--accent)', color: 'var(--text)' }}>
           {t('home.badge')}
@@ -46,8 +49,8 @@ export default function Home() {
       </div>
 
       {/* How it works: 3 input methods → AI synthesis */}
-      <div className="px-4 pb-24 max-w-3xl mx-auto w-full">
-        <div className="text-center text-sm font-medium mb-4" style={{ color: 'var(--text-muted)' }}>
+      <div className="px-4 pt-8 pb-24 max-w-3xl mx-auto w-full">
+        <div className="text-center text-sm font-medium mb-6" style={{ color: 'var(--text-muted)' }}>
           {t('home.how.input')}
         </div>
 

@@ -10,6 +10,7 @@
     "test:parse": "node --experimental-strip-types --experimental-transform-types scripts/test-parse-edge-cases.ts"
   },
   "dependencies": {
+    "@vercel/analytics": "^1.5.0",
     "@google-cloud/vertexai": "^1.12.0",
     "@anthropic-ai/sdk": "^0.106.0",
     "@supabase/supabase-js": "^2.49.4",
