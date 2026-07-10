@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useI18n, DOW, Lang } from '@/lib/i18n';
 
 export interface TimeSlot {
@@ -124,11 +124,20 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
     [value, onChange, dragMode],
   );
 
-  function handleMouseDown(dayKey: string, hour: number) {
+  // Track the last cell touched during a drag so we don't re-toggle the same
+  // cell on every touchmove event.
+  const lastCellRef = useRef<string | null>(null);
+  // dragMode via state is async — touchmove can fire before the re-render, so
+  // mirror it in a ref for the touch path.
+  const dragModeRef = useRef<'available' | 'prefer_not' | 'clear'>('available');
+
+  function startDrag(dayKey: string, hour: number) {
     const existing = isSelected(dayKey, hour);
     const mode = existing ? 'clear' : prefMode;
     setDragMode(mode);
+    dragModeRef.current = mode;
     setIsDragging(true);
+    lastCellRef.current = `${dayKey}|${hour}`;
     toggleCell(dayKey, hour, mode);
   }
 
@@ -138,6 +147,22 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
 
   function handleMouseUp() {
     setIsDragging(false);
+    lastCellRef.current = null;
+  }
+
+  // Touch drag (when2meet-style): find the cell under the finger and paint it.
+  function handleTouchMove(e: React.TouchEvent) {
+    if (!isDragging) return;
+    const touch = e.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cell = el?.closest('[data-day]') as HTMLElement | null;
+    if (!cell) return;
+    const dayKey = cell.dataset.day!;
+    const hour = Number(cell.dataset.hour);
+    const key = `${dayKey}|${hour}`;
+    if (lastCellRef.current === key) return;
+    lastCellRef.current = key;
+    toggleCell(dayKey, hour, dragModeRef.current);
   }
 
   // ≤7 columns: let the grid fill the container width (no horizontal scroll).
@@ -186,8 +211,15 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
       </div>
       )}
 
-      {/* Grid */}
-      <div className="overflow-x-auto">
+      {/* Grid. touch-action:none lets finger-drag paint cells instead of
+          scrolling the page (when2meet-style); readOnly keeps normal scroll. */}
+      <div
+        className="overflow-x-auto"
+        style={readOnly ? undefined : { touchAction: 'none' }}
+        onTouchMove={readOnly ? undefined : handleTouchMove}
+        onTouchEnd={readOnly ? undefined : handleMouseUp}
+        onTouchCancel={readOnly ? undefined : handleMouseUp}
+      >
         <div style={minWidth ? { minWidth } : undefined}>
           {/* Header */}
           <div className="grid" style={{ gridTemplateColumns: `48px repeat(${colCount}, 1fr)`, gap: 2 }}>
@@ -215,8 +247,11 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
                 return (
                   <div
                     key={d.key}
-                    onMouseDown={readOnly ? undefined : () => handleMouseDown(d.key, hour)}
+                    data-day={d.key}
+                    data-hour={hour}
+                    onMouseDown={readOnly ? undefined : () => startDrag(d.key, hour)}
                     onMouseEnter={readOnly ? undefined : () => handleMouseEnter(d.key, hour)}
+                    onTouchStart={readOnly ? undefined : () => startDrag(d.key, hour)}
                     className={readOnly ? 'h-7 rounded' : 'h-7 rounded cursor-pointer transition-all duration-100 hover:opacity-80'}
                     style={{
                       background: state === 'available'
