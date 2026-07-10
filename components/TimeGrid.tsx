@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { useI18n, DOW, Lang } from '@/lib/i18n';
 
 export interface TimeSlot {
   day: string;   // ISO date "2026-07-03" when dateRange provided, else "Monday"
@@ -62,9 +63,13 @@ interface TimeGridProps {
   readOnly?: boolean;
 }
 
-function getDates(dateRange?: { from: string; to: string }): DateInfo[] {
+function getDates(lang: Lang, dateRange?: { from: string; to: string }): DateInfo[] {
   if (!dateRange) {
-    return STATIC_DAYS.map((d, i) => ({ key: d, label: STATIC_DAY_ZH[i], sub: '' }));
+    return STATIC_DAYS.map((d, i) => ({
+      key: d,
+      label: lang === 'en' ? DOW.en[(i + 1) % 7] : STATIC_DAY_ZH[i],
+      sub: '',
+    }));
   }
   const dates: DateInfo[] = [];
   const start = new Date(dateRange.from + 'T00:00:00');
@@ -77,7 +82,7 @@ function getDates(dateRange?: { from: string; to: string }): DateInfo[] {
     dates.push({
       key: `${cur.getFullYear()}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
       label: `${month}/${day}`,
-      sub: DOW_ZH[dow],
+      sub: lang === 'en' ? DOW.en[dow] : DOW_ZH[dow],
     });
     cur.setDate(cur.getDate() + 1);
   }
@@ -85,11 +90,12 @@ function getDates(dateRange?: { from: string; to: string }): DateInfo[] {
 }
 
 export default function TimeGrid({ value, onChange = () => {}, dateRange, readOnly = false }: TimeGridProps) {
+  const { t, lang } = useI18n();
   const [isDragging, setIsDragging] = useState(false);
   const [dragMode, setDragMode] = useState<'available' | 'prefer_not' | 'clear'>('available');
   const [prefMode, setPrefMode] = useState<'available' | 'prefer_not'>('available');
 
-  const dates = getDates(dateRange);
+  const dates = getDates(lang, dateRange);
   const colCount = dates.length;
 
   function isSelected(dayKey: string, hour: number): 'available' | 'prefer_not' | null {
@@ -153,7 +159,7 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
             color: prefMode === 'available' ? 'var(--green)' : 'var(--text-muted)',
           }}
         >
-          ✅ 可以
+          {t('grid.can')}
         </button>
         <button
           type="button"
@@ -165,7 +171,7 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
             color: prefMode === 'prefer_not' ? 'var(--yellow)' : 'var(--text-muted)',
           }}
         >
-          🟡 可以但不太想
+          {t('grid.preferNot')}
         </button>
         {value.length > 0 && (
           <button
@@ -174,7 +180,7 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
             className="ml-auto px-3 py-1.5 rounded-lg text-xs"
             style={{ color: 'var(--text-muted)', border: '1px solid var(--border)' }}
           >
-            清除全部
+            {t('grid.clear')}
           </button>
         )}
       </div>
@@ -232,13 +238,17 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
 
       {value.length > 0 && !readOnly && (
         <div className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
-          已選 {value.length} 個時段（{value.filter((s) => s.preference === 'available').length} 個可以、{value.filter((s) => s.preference === 'prefer_not').length} 個不太想）
+          {t('grid.count', {
+            n: value.length,
+            a: value.filter((s) => s.preference === 'available').length,
+            p: value.filter((s) => s.preference === 'prefer_not').length,
+          })}
         </div>
       )}
       {readOnly && (
         <div className="mt-3 flex gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
-          <span>🟩 可以</span>
-          <span>🟨 可以但不太想</span>
+          <span>🟩 {t('grid.legend.solid')}</span>
+          <span>🟨 {t('grid.legend.hollow')}</span>
         </div>
       )}
     </div>

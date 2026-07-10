@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/lib/i18n';
 
 export default function CreatePage() {
   const router = useRouter();
+  const { t } = useI18n();
 
   function getDefaultDates() {
     const today = new Date();
@@ -33,11 +35,11 @@ export default function CreatePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.title || !form.created_by) {
-      setError('請填寫活動名稱和你的名字');
+      setError(t('create.err.required'));
       return;
     }
     if (form.date_from > form.date_to) {
-      setError('結束日期不能早於開始日期');
+      setError(t('create.err.dates'));
       return;
     }
     setLoading(true);
@@ -66,18 +68,18 @@ export default function CreatePage() {
           className="mb-8 text-sm flex items-center gap-2 transition-opacity hover:opacity-70"
           style={{ color: 'var(--text-muted)' }}
         >
-          ← 回首頁
+          {t('create.back')}
         </button>
 
         <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text)' }}>
-          發起一個約 🗓️
+          {t('create.title')}
         </h1>
         <p className="mb-8 text-sm" style={{ color: 'var(--text-muted)' }}>
-          填完之後你會拿到一個連結，分享給想約的朋友
+          {t('create.sub')}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-          <Field label="你的名字" required>
+          <Field label={t('create.name')} required>
             <input
               type="text"
               placeholder="Morris"
@@ -88,10 +90,10 @@ export default function CreatePage() {
             />
           </Field>
 
-          <Field label="活動名稱" required>
+          <Field label={t('create.eventTitle')} required>
             <input
               type="text"
-              placeholder="週末吃飯、打球、讀書..."
+              placeholder={t('create.eventTitle.ph')}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full px-4 py-3 rounded-xl text-sm outline-none"
@@ -99,9 +101,9 @@ export default function CreatePage() {
             />
           </Field>
 
-          <Field label="說明（可選）">
+          <Field label={t('create.desc')}>
             <textarea
-              placeholder="要去哪裡、幾個人、有什麼需要說的..."
+              placeholder={t('create.desc.ph')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               rows={2}
@@ -110,7 +112,7 @@ export default function CreatePage() {
             />
           </Field>
 
-          <Field label="調查日期範圍" required>
+          <Field label={t('create.dates')} required>
             <div className="flex gap-3 items-center">
               <input
                 type="date"
@@ -119,7 +121,7 @@ export default function CreatePage() {
                 className="flex-1 px-4 py-3 rounded-xl text-sm outline-none"
                 style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', colorScheme: 'light' }}
               />
-              <span className="text-sm" style={{ color: 'var(--text-muted)' }}>到</span>
+              <span className="text-sm" style={{ color: 'var(--text-muted)' }}>{t('create.to')}</span>
               <input
                 type="date"
                 value={form.date_to}
@@ -130,7 +132,7 @@ export default function CreatePage() {
             </div>
           </Field>
 
-          <Field label="活動估計時長">
+          <Field label={t('create.duration')}>
             <div className="flex gap-2 flex-wrap">
               {[1, 1.5, 2, 3, 4, 5, 6].map((h) => (
                 <button
@@ -144,12 +146,12 @@ export default function CreatePage() {
                     color: 'var(--text)',
                   }}
                 >
-                  {h % 1 === 0 ? `${h}小時` : `${h}小時`}
+                  {`${h}${t('create.hours')}`}
                 </button>
               ))}
             </div>
             <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-              AI 會找出這個長度的連續空閒時段
+              {t('create.durationHint')}
             </div>
           </Field>
 
@@ -172,7 +174,7 @@ export default function CreatePage() {
                 <span className="thinking-dot">●</span>
               </span>
             ) : (
-              '下一步：填我的時間 →'
+              t('create.submit')
             )}
           </button>
         </form>

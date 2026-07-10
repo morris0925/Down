@@ -52,6 +52,7 @@ export async function POST(
         text_constraints || '',
         dateFrom,
         dateTo,
+        body.lang === 'en' ? 'en' : 'zh',
       );
       time_slots = result.time_slots;
       ai_summary = result.ai_summary;

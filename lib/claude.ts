@@ -221,7 +221,9 @@ export async function parseSchedule(
   textConstraints: string,
   dateFrom: string,
   dateTo: string,
+  lang: 'en' | 'zh' = 'zh',
 ): Promise<ParseResult> {
+  const outputLang = lang === 'en' ? '英文（English）' : '繁體中文';
   // Build explicit date→weekday mapping so AI doesn't need to infer
   const DOW_ZH = ['日', '一', '二', '三', '四', '五', '六'];
   const dateEntries: string[] = [];
@@ -399,13 +401,15 @@ day 直接照抄【日期對照表】左邊的「月/日」標籤（例 "7/7"）
     { "day": "7/2", "start": "08:00", "end": "13:30", "preference": "available" },
     { "day": "7/2", "start": "15:30", "end": "23:00", "preference": "available" }
   ],
-  "ai_summary": "一句話說明這個人的可用情況（繁體中文）",
+  "ai_summary": "一句話說明這個人的可用情況",
   "clarifying_questions": [
     "7/7 (二)「杰 讀書」幾點到幾點？（目前暫時整天標為可用）"
   ]
 }
 
-若無需澄清，clarifying_questions 為 []。`;
+若無需澄清，clarifying_questions 為 []。
+
+**輸出語言**：ai_summary 和 clarifying_questions 一律使用${outputLang}（上面範例裡的中文問法請翻譯成對應語言，語氣自然口語）。`;
 
   const userContent: Anthropic.MessageParam['content'] = [];
   let transcriptLines: string[] | null = null;
@@ -511,8 +515,10 @@ export async function synthesizeAvailability(
   dateFrom: string,
   dateTo: string,
   durationHours: number,
+  lang: 'en' | 'zh' = 'zh',
 ): Promise<SuggestionResult> {
   const endHourExample = String(14 + durationHours).padStart(2, '0') + ':00';
+  const outputLang = lang === 'en' ? '英文（English）' : '繁體中文';
 
   const systemPrompt = `你是一個行程協調助手。根據所有參與者的可用時間，找出最適合大家的時間段。
 
@@ -533,7 +539,7 @@ export async function synthesizeAvailability(
       "start": "14:00",
       "end": "${endHourExample}",
       "score": 95,
-      "explanation": "一句話說明（繁體中文）",
+      "explanation": "一句話說明",
       "participants_available": ["Alice"],
       "participants_prefer_not": []
     }
@@ -541,8 +547,10 @@ export async function synthesizeAvailability(
   "participant_summaries": [
     { "name": "Alice", "summary": "週四整天和週五下午可以" }
   ],
-  "summary": "整體情況一句話摘要（繁體中文）"
-}`;
+  "summary": "整體情況一句話摘要"
+}
+
+**輸出語言**：explanation、participant_summaries、summary 一律使用${outputLang}。`;
 
   const participantData = participants
     .map((p) => `${p.name}：\n摘要：${p.ai_summary}\n可用時間：${JSON.stringify(p.time_slots)}`)

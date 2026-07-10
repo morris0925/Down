@@ -3,11 +3,12 @@ import { db } from '@/lib/db';
 import { synthesizeAvailability, TimeSlot } from '@/lib/claude';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id: sessionId } = await params;
+    const lang = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'zh';
 
     const session = await db.getSession(sessionId);
     if (!session) return NextResponse.json({ error: 'Session 不存在' }, { status: 404 });
@@ -34,7 +35,7 @@ export async function GET(
     const dateTo = session.date_to || session.target_week;
     const durationHours = session.duration_hours || 2;
 
-    const result = await synthesizeAvailability(participantData, dateFrom, dateTo, durationHours);
+    const result = await synthesizeAvailability(participantData, dateFrom, dateTo, durationHours, lang);
     return NextResponse.json({ session, participants, ...result, participantAvailabilities: participantData });
   } catch (error) {
     console.error(error);
