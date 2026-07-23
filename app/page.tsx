@@ -81,7 +81,7 @@ export default function Home() {
       </div>
 
       <footer className="text-center pb-8 text-xs" style={{ color: 'var(--text-muted)' }}>
-        Down.
+        Down. · <a href="/when2meet-alternative" className="underline hover:opacity-80">When2Meet alternative</a>
       </footer>
     </main>
   );

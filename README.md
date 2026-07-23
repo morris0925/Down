@@ -95,4 +95,4 @@ npm run test:parse                 # NL-parsing regression tests
 
 ---
 
-Built by [Morris Kuang](https://github.com/morris0925).
+Built by [Morris Kuang](https://github.com/Morris-Kuang).
