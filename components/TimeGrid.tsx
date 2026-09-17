@@ -130,6 +130,15 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
   // dragMode via state is async — touchmove can fire before the re-render, so
   // mirror it in a ref for the touch path.
   const dragModeRef = useRef<'available' | 'prefer_not' | 'clear'>('available');
+  const gridScrollerRef = useRef<HTMLDivElement>(null);
+  const touchGestureRef = useRef<{
+    dayKey: string;
+    hour: number;
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    direction: 'pending' | 'horizontal' | 'paint';
+  } | null>(null);
 
   function startDrag(dayKey: string, hour: number) {
     const existing = isSelected(dayKey, hour);
@@ -150,10 +159,7 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
     lastCellRef.current = null;
   }
 
-  // Touch drag (when2meet-style): find the cell under the finger and paint it.
-  function handleTouchMove(e: React.TouchEvent) {
-    if (!isDragging) return;
-    const touch = e.touches[0];
+  function paintCellAt(touch: React.Touch) {
     const el = document.elementFromPoint(touch.clientX, touch.clientY);
     const cell = el?.closest('[data-day]') as HTMLElement | null;
     if (!cell) return;
@@ -163,6 +169,69 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
     if (lastCellRef.current === key) return;
     lastCellRef.current = key;
     toggleCell(dayKey, hour, dragModeRef.current);
+  }
+
+  // A cell supports two distinct touch gestures:
+  // - drag mostly up/down to paint time cells (when2meet-style)
+  // - drag mostly left/right to reveal dates outside the viewport
+  //
+  // We handle horizontal scrolling ourselves because touch-action:none is
+  // needed to make vertical cell painting reliable on iOS Safari. Previously
+  // it also blocked the browser's native horizontal scroll completely.
+  function handleTouchStart(e: React.TouchEvent, dayKey: string, hour: number) {
+    const touch = e.touches[0];
+    const scroller = gridScrollerRef.current;
+    if (!touch || !scroller) return;
+    touchGestureRef.current = {
+      dayKey,
+      hour,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startScrollLeft: scroller.scrollLeft,
+      direction: 'pending',
+    };
+  }
+
+  // Touch drag (when2meet-style): find the cell under the finger and paint it.
+  function handleTouchMove(e: React.TouchEvent) {
+    const gesture = touchGestureRef.current;
+    const touch = e.touches[0];
+    if (!gesture || !touch) return;
+
+    const deltaX = touch.clientX - gesture.startX;
+    const deltaY = touch.clientY - gesture.startY;
+    const threshold = 6;
+
+    if (gesture.direction === 'pending') {
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < threshold) return;
+      if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        gesture.direction = 'horizontal';
+      } else {
+        gesture.direction = 'paint';
+        startDrag(gesture.dayKey, gesture.hour);
+      }
+    }
+
+    if (gesture.direction === 'horizontal') {
+      const scroller = gridScrollerRef.current;
+      if (scroller) scroller.scrollLeft = gesture.startScrollLeft - deltaX;
+      return;
+    }
+
+    paintCellAt(touch);
+  }
+
+  function handleTouchEnd() {
+    const gesture = touchGestureRef.current;
+    // A finger that didn't travel is a normal tap: select just that one cell.
+    if (gesture?.direction === 'pending') startDrag(gesture.dayKey, gesture.hour);
+    touchGestureRef.current = null;
+    handleMouseUp();
+  }
+
+  function handleTouchCancel() {
+    touchGestureRef.current = null;
+    handleMouseUp();
   }
 
   // ≤7 columns: let the grid fill the container width (no horizontal scroll).
@@ -211,14 +280,15 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
       </div>
       )}
 
-      {/* Grid. touch-action:none lets finger-drag paint cells instead of
-          scrolling the page (when2meet-style); readOnly keeps normal scroll. */}
+      {/* The editable grid distinguishes horizontal swipes (scroll dates) from
+          vertical drags (paint cells), so off-screen dates remain reachable. */}
       <div
+        ref={gridScrollerRef}
         className="overflow-x-auto"
         style={readOnly ? undefined : { touchAction: 'none' }}
         onTouchMove={readOnly ? undefined : handleTouchMove}
-        onTouchEnd={readOnly ? undefined : handleMouseUp}
-        onTouchCancel={readOnly ? undefined : handleMouseUp}
+        onTouchEnd={readOnly ? undefined : handleTouchEnd}
+        onTouchCancel={readOnly ? undefined : handleTouchCancel}
       >
         <div style={minWidth ? { minWidth } : undefined}>
           {/* Header */}
@@ -251,7 +321,7 @@ export default function TimeGrid({ value, onChange = () => {}, dateRange, readOn
                     data-hour={hour}
                     onMouseDown={readOnly ? undefined : () => startDrag(d.key, hour)}
                     onMouseEnter={readOnly ? undefined : () => handleMouseEnter(d.key, hour)}
-                    onTouchStart={readOnly ? undefined : () => startDrag(d.key, hour)}
+                    onTouchStart={readOnly ? undefined : (e) => handleTouchStart(e, d.key, hour)}
                     className={readOnly ? 'h-7 rounded' : 'h-7 rounded cursor-pointer transition-all duration-100 hover:opacity-80'}
                     style={{
                       background: state === 'available'
