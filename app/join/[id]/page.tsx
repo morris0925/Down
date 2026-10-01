@@ -50,14 +50,15 @@ export default function JoinPage() {
   const { t, lang } = useI18n();
 
   const sessionId = params.id;
-  const existingPid = searchParams.get('pid');
-  const isEditing = !!existingPid;
+  const initialParticipantToken = searchParams.get('pt') || '';
+  const ownerToken = searchParams.get('ot') || '';
 
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [participantName, setParticipantName] = useState('');
-  const [participantId, setParticipantId] = useState(existingPid || '');
-  const [nameEntered, setNameEntered] = useState(!!existingPid);
-  const [mode, setMode] = useState<InputMode>(isEditing ? 'manual' : 'screenshot');
+  const [participantToken, setParticipantToken] = useState(initialParticipantToken);
+  const [nameEntered, setNameEntered] = useState(!!initialParticipantToken);
+  const [mode, setMode] = useState<InputMode>(initialParticipantToken ? 'manual' : 'screenshot');
+  const isEditing = !!participantToken;
 
   const [image, setImage] = useState<{ base64: string; mediaType: string; preview: string } | null>(null);
   const [textConstraints, setTextConstraints] = useState('');
@@ -84,12 +85,13 @@ export default function JoinPage() {
       setShareUrl(`${window.location.origin}/join/${sessionId}`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
+  }, [sessionId, participantToken]);
 
   const [sessionError, setSessionError] = useState('');
 
   async function fetchSession() {
-    const res = await fetch(`/api/session/${sessionId}`).catch(() => null);
+    const query = participantToken ? `?pt=${encodeURIComponent(participantToken)}` : '';
+    const res = await fetch(`/api/session/${sessionId}${query}`).catch(() => null);
     if (!res || !res.ok) {
       const msg = res ? (await res.json().catch(() => null))?.error : null;
       setSessionError(msg || '找不到這個活動，可能建立時發生錯誤');
@@ -99,24 +101,14 @@ export default function JoinPage() {
       const data = await res.json();
       setSession(data.session);
 
-      // If editing, pre-load existing availability
-      if (existingPid && data.availabilities) {
-        const myAvail = data.availabilities.find(
-          (a: { participant_id: string; time_slots: string }) => a.participant_id === existingPid
-        );
-        if (myAvail) {
-          try {
-            const slots: TimeSlot[] = JSON.parse(myAvail.time_slots);
-            // Stored slots may be ranges (e.g. 08:00–13:30 from AI analysis);
-            // expand into hour cells so the grid shows them as filled.
-            setManualSlots(expandSlotsToCells(slots));
-          } catch { /* ignore */ }
-        }
-        // Pre-fill name
-        const me = data.participants?.find(
-          (p: { id: string; name: string }) => p.id === existingPid
-        );
-        if (me) setParticipantName(me.name);
+      // The API only returns availability for the holder of a valid
+      // participant capability token.
+      if (participantToken && data.viewer) {
+        try {
+          const slots: TimeSlot[] = JSON.parse(data.viewer.time_slots);
+          setManualSlots(expandSlotsToCells(slots));
+        } catch { /* ignore malformed historic data */ }
+        setParticipantName(data.viewer.name);
       }
     }
   }
@@ -131,8 +123,9 @@ export default function JoinPage() {
     });
     const data = await res.json();
     if (res.ok) {
-      setParticipantId(data.participant_id);
+      setParticipantToken(data.participant_token);
       setNameEntered(true);
+      router.replace(`/join/${sessionId}?pt=${encodeURIComponent(data.participant_token)}`);
     }
   }
 
@@ -156,6 +149,7 @@ export default function JoinPage() {
   }
 
   function buildBody(extraText?: string, isClarificationPass?: boolean): Record<string, unknown> {
+    const participantId = participantToken.split('.')[2];
     const body: Record<string, unknown> = { participant_id: participantId, lang };
     if (mode === 'screenshot') {
       if (image) {
@@ -180,7 +174,7 @@ export default function JoinPage() {
     try {
       const res = await fetch(`/api/session/${sessionId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-participant-token': participantToken },
         body: JSON.stringify(buildBody()),
       });
       const data = await res.json();
@@ -213,7 +207,7 @@ export default function JoinPage() {
 
       const res = await fetch(`/api/session/${sessionId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-participant-token': participantToken },
         body: JSON.stringify(buildBody(qaPairs, true)),
       });
       const data = await res.json();
@@ -237,7 +231,7 @@ export default function JoinPage() {
     try {
       const res = await fetch(`/api/session/${sessionId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-participant-token': participantToken },
         body: JSON.stringify({ ...buildBody(), is_clarification_pass: true }),
       });
       const data = await res.json();
@@ -425,7 +419,7 @@ export default function JoinPage() {
               {t('join.editTime')}
             </button>
             <button
-              onClick={() => router.push(`/result/${sessionId}`)}
+              onClick={() => router.push(`/result/${sessionId}?pt=${encodeURIComponent(participantToken)}${ownerToken ? `&ot=${encodeURIComponent(ownerToken)}` : ''}`)}
               className="flex-1 py-3 rounded-2xl font-semibold"
               style={{ background: 'var(--text)', color: 'var(--bg)' }}
             >
@@ -644,7 +638,7 @@ export default function JoinPage() {
 
         {isEditing && (
           <button
-            onClick={() => router.push(`/result/${sessionId}`)}
+            onClick={() => router.push(`/result/${sessionId}?pt=${encodeURIComponent(participantToken)}${ownerToken ? `&ot=${encodeURIComponent(ownerToken)}` : ''}`)}
             className="w-full mt-3 py-3 rounded-2xl text-sm transition-all hover:opacity-80"
             style={{ color: 'var(--text-muted)' }}
           >

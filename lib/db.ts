@@ -68,6 +68,14 @@ export const db = {
     const { error } = await supabase.from('participants').update(patch).eq('id', id);
     if (error) throw new Error(`更新參與者失敗：${error.message}`);
   },
+  async countParticipantsBySession(sessionId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from('participants')
+      .select('*', { count: 'exact', head: true })
+      .eq('session_id', sessionId);
+    if (error) throw new Error(`查詢參與者失敗：${error.message}`);
+    return count ?? 0;
+  },
 
   // Availabilities
   async getAvailabilitiesBySession(sessionId: string): Promise<Availability[]> {

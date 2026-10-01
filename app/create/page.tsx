@@ -52,7 +52,7 @@ export default function CreatePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      router.push(`/join/${data.id}?pid=${data.participant_id}&creator=1`);
+      router.push(`/join/${data.id}?pt=${encodeURIComponent(data.participant_token)}&ot=${encodeURIComponent(data.owner_token)}&creator=1`);
     } catch (err) {
       setError((err as Error).message);
     } finally {

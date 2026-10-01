@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useI18n, DOW, Lang } from '@/lib/i18n';
 
 interface TimeSlot {
@@ -28,7 +28,6 @@ interface Suggestion {
 }
 
 interface Participant {
-  id: string;
   name: string;
   submitted_at: string | null;
 }
@@ -263,9 +262,11 @@ function AvailabilityHeatmap({
 
 export default function ResultPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { t, lang } = useI18n();
   const sessionId = params.id;
+  const participantToken = searchParams.get('pt') || '';
 
   const [data, setData] = useState<ResultData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -368,20 +369,18 @@ export default function ResultPage() {
         <div className="p-4 rounded-2xl mb-6" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="text-xs font-medium mb-3" style={{ color: 'var(--text-muted)' }}>{t('result.participants')}</div>
           <div className="flex flex-wrap gap-2 mb-4">
-            {participants.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => router.push(`/join/${sessionId}?pid=${p.id}`)}
-                title={t('result.edit.tip')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm transition-all hover:opacity-75"
+            {participants.map((p, i) => (
+              <div
+                key={`${p.name}-${i}`}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm"
                 style={{
                   background: p.submitted_at ? 'var(--green-bg)' : 'var(--surface-2)',
                   border: `1px solid ${p.submitted_at ? 'var(--green-border)' : 'var(--border)'}`,
                   color: p.submitted_at ? 'var(--green)' : 'var(--text-muted)',
                 }}
               >
-                {p.submitted_at ? '✓' : '○'} {p.name} <span style={{ opacity: 0.5, fontSize: '0.65rem' }}>✏️</span>
-              </button>
+                {p.submitted_at ? '✓' : '○'} {p.name}
+              </div>
             ))}
           </div>
           <div className="flex gap-2 items-center">
@@ -403,6 +402,15 @@ export default function ResultPage() {
               {copied ? t('result.copied') : t('result.copyInvite')}
             </button>
           </div>
+          {participantToken && (
+            <button
+              onClick={() => router.push(`/join/${sessionId}?pt=${encodeURIComponent(participantToken)}`)}
+              className="text-xs font-medium transition-all hover:opacity-70"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {t('join.editTime')}
+            </button>
+          )}
         </div>
 
         {/* Availability heatmap (when2meet style) */}

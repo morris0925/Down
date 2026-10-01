@@ -3,9 +3,25 @@ import { randomUUID } from 'crypto';
 import { db } from '@/lib/db';
 import { parseSchedule } from '@/lib/claude';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
+import { verifyAccessToken } from '@/lib/access';
+import { invalidateResultCache } from '@/lib/resultCache';
 
 // ~4.5MB is Vercel's request body limit; cap the base64 image a bit below it.
 const MAX_IMAGE_BASE64_CHARS = 5_500_000;
+const MAX_MANUAL_SLOTS = 224;
+const IMAGE_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+
+function validManualSlots(slots: unknown): boolean {
+  if (!Array.isArray(slots) || slots.length > MAX_MANUAL_SLOTS) return false;
+  return slots.every((slot) => {
+    if (!slot || typeof slot !== 'object') return false;
+    const value = slot as Record<string, unknown>;
+    return typeof value.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.day)
+      && typeof value.start === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.start)
+      && typeof value.end === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.end)
+      && (value.preference === 'available' || value.preference === 'prefer_not');
+  });
+}
 
 export async function POST(
   request: Request,
@@ -24,12 +40,23 @@ export async function POST(
     if (typeof body.image_base64 === 'string' && body.image_base64.length > MAX_IMAGE_BASE64_CHARS) {
       return NextResponse.json({ error: '圖片太大，請壓縮到 4MB 以內' }, { status: 413 });
     }
+    if (body.text_constraints !== undefined && typeof body.text_constraints !== 'string') {
+      return NextResponse.json({ error: '文字說明格式錯誤' }, { status: 400 });
+    }
     if (typeof body.text_constraints === 'string' && body.text_constraints.length > 10_000) {
       return NextResponse.json({ error: '文字說明太長' }, { status: 413 });
     }
     const { participant_id, image_base64, image_media_type, text_constraints, manual_slots } = body;
 
-    if (!participant_id) return NextResponse.json({ error: '缺少 participant_id' }, { status: 400 });
+    if (typeof participant_id !== 'string' || !verifyAccessToken(request.headers.get('x-participant-token'), 'participant', participant_id)) {
+      return NextResponse.json({ error: '編輯連結無效或已過期' }, { status: 403 });
+    }
+    if (image_base64 && (!IMAGE_MEDIA_TYPES.has(image_media_type) || typeof image_base64 !== 'string')) {
+      return NextResponse.json({ error: '不支援的圖片格式' }, { status: 400 });
+    }
+    if (manual_slots !== undefined && !validManualSlots(manual_slots)) {
+      return NextResponse.json({ error: '手動時段格式錯誤或數量過多' }, { status: 413 });
+    }
 
     const session = await db.getSession(sessionId);
     if (!session) return NextResponse.json({ error: 'Session 不存在' }, { status: 404 });
@@ -75,6 +102,7 @@ export async function POST(
         created_at: new Date().toISOString(),
       });
       await db.updateParticipant(participant_id, { submitted_at: new Date().toISOString() });
+      invalidateResultCache(sessionId);
     }
 
     return NextResponse.json({ success: !hasClarifications, time_slots, ai_summary, clarifying_questions });
